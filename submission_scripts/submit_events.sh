@@ -14,13 +14,16 @@ events=("20240805" "20120901" "20111207" "20210101" "20201230")
 
 # Input files to copy (modify as needed)
 INPUT_FILES=(
-    "parameter.par"
-    "mesh_file.msh2"
-    # Add other input files here
+    "parameters.par"
+    "run_seissol.slurm"
+    "welbasin_mat3d_rot_visco.yaml"
+    "siteModel2_mesh_1.txt"
+    # Add mesh directory, source directories, etc. as needed
+    # You may need to copy: mesh/, source4/, etc.
 )
 
-# SLURM job script name (modify as needed)
-SLURM_SCRIPT="run_simulation.slurm"
+# SLURM job script name
+SLURM_SCRIPT="run_seissol.slurm"
 
 # Create output base directory if it doesn't exist
 mkdir -p "${OUTPUT_BASE_DIR}"
@@ -48,31 +51,27 @@ for event in "${events[@]}"; do
         fi
     done
 
-    # Modify parameter.par file - Update Source term
-    PARAM_FILE="${EVENT_DIR}/parameter.par"
+    # Modify parameters.par file - Update Source term and Output path
+    PARAM_FILE="${EVENT_DIR}/parameters.par"
 
     if [ -f "${PARAM_FILE}" ]; then
-        # Example: Replace event date in Source section
-        # Modify this sed command based on your actual parameter.par structure
+        # Update FileName in SourceType section: source4/YYYYMMDD_up.nrf
+        sed -i "s|FileName = 'source4/[0-9]*_up\.nrf'|FileName = 'source4/${event}_up.nrf'|" "${PARAM_FILE}"
 
-        # Option 1: Replace a line containing "event_date"
-        sed -i "s/event_date = .*/event_date = ${event}/" "${PARAM_FILE}"
+        # Update OutputFile: mYYYYMMDD/stf1vis
+        sed -i "s|OutputFile = 'm[0-9]*/stf1vis'|OutputFile = 'm${event}/stf1vis'|" "${PARAM_FILE}"
 
-        # Option 2: Replace a specific Source parameter
-        # sed -i "s/^SourceDate.*/SourceDate ${event}/" "${PARAM_FILE}"
+        # Also update the job name in SLURM script to include event
+        SLURM_FILE="${EVENT_DIR}/${SLURM_SCRIPT}"
+        if [ -f "${SLURM_FILE}" ]; then
+            sed -i "s/#SBATCH -J visco/#SBATCH -J visco_${event}/" "${SLURM_FILE}"
+        fi
 
-        # Option 3: More complex replacement (example)
-        # Extract year, month, day from event string
-        # year=${event:0:4}
-        # month=${event:4:2}
-        # day=${event:6:2}
-        # sed -i "s/^year.*/year ${year}/" "${PARAM_FILE}"
-        # sed -i "s/^month.*/month ${month}/" "${PARAM_FILE}"
-        # sed -i "s/^day.*/day ${day}/" "${PARAM_FILE}"
-
-        echo "  Modified parameter.par for event ${event}"
+        echo "  Modified parameters.par for event ${event}"
+        echo "    - Source: source4/${event}_up.nrf"
+        echo "    - Output: m${event}/stf1vis"
     else
-        echo "  ERROR: parameter.par not found in ${EVENT_DIR}"
+        echo "  ERROR: parameters.par not found in ${EVENT_DIR}"
         continue
     fi
 

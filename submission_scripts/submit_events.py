@@ -21,13 +21,16 @@ EVENT_LIST = ['20240805', '20120901', '20111207', '20210101', '20201230']
 
 # Input files to copy (modify as needed)
 INPUT_FILES = [
-    "parameter.par",
-    "mesh_file.msh2",
-    # Add other input files here
+    "parameters.par",
+    "run_seissol.slurm",
+    "welbasin_mat3d_rot_visco.yaml",
+    "siteModel2_mesh_1.txt",
+    # Add mesh directory, source directories, etc. as needed
+    # You may need to copy: mesh/, source4/, etc.
 ]
 
 # SLURM job script name
-SLURM_SCRIPT = "run_simulation.slurm"
+SLURM_SCRIPT = "run_seissol.slurm"
 
 
 def create_event_directory(event_id):
@@ -56,9 +59,11 @@ def copy_input_files(event_dir):
 
 def modify_parameter_file(param_file, event_id):
     """
-    Modify the parameter.par file to update Source term for the event
+    Modify the parameters.par file to update Source term for the event
 
-    Customize this function based on your parameter.par structure
+    Updates:
+    - FileName in SourceType section: source4/YYYYMMDD_up.nrf
+    - OutputFile: mYYYYMMDD/stf1vis
     """
     if not param_file.exists():
         print(f"  ERROR: {param_file} not found")
@@ -68,33 +73,28 @@ def modify_parameter_file(param_file, event_id):
     with open(param_file, 'r') as f:
         content = f.read()
 
-    # Example modifications - CUSTOMIZE THESE based on your actual parameter.par format
+    # Update FileName in SourceType section: source4/YYYYMMDD_up.nrf
+    content = re.sub(
+        r"FileName = 'source4/\d+_up\.nrf'",
+        f"FileName = 'source4/{event_id}_up.nrf'",
+        content
+    )
 
-    # Option 1: Simple replacement of event_date line
-    content = re.sub(r'event_date\s*=\s*\d+', f'event_date = {event_id}', content)
-
-    # Option 2: Extract date components
-    year = event_id[:4]
-    month = event_id[4:6]
-    day = event_id[6:8]
-
-    # Replace year, month, day in Source section (example)
-    # content = re.sub(r'(^|\n)year\s+\d+', f'\\1year {year}', content)
-    # content = re.sub(r'(^|\n)month\s+\d+', f'\\1month {month}', content)
-    # content = re.sub(r'(^|\n)day\s+\d+', f'\\1day {day}', content)
-
-    # Option 3: Replace specific Source parameters (example)
-    # content = re.sub(
-    #     r'!Source\s+type.*\n.*',
-    #     f'!Source type\nSourceDate {year}-{month}-{day}',
-    #     content
-    # )
+    # Update OutputFile: mYYYYMMDD/stf1vis
+    content = re.sub(
+        r"OutputFile = 'm\d+/stf1vis'",
+        f"OutputFile = 'm{event_id}/stf1vis'",
+        content
+    )
 
     # Write back
     with open(param_file, 'w') as f:
         f.write(content)
 
-    print(f"  Modified parameter.par for event {event_id}")
+    print(f"  Modified parameters.par for event {event_id}")
+    print(f"    - Source: source4/{event_id}_up.nrf")
+    print(f"    - Output: m{event_id}/stf1vis")
+
     return True
 
 
@@ -152,10 +152,22 @@ def main():
         copy_input_files(event_dir)
 
         # Modify parameter file
-        param_file = event_dir / "parameter.par"
+        param_file = event_dir / "parameters.par"
         if not modify_parameter_file(param_file, event_id):
             print(f"  Skipping job submission for {event_id}")
             continue
+
+        # Also update the job name in SLURM script to include event
+        slurm_file = event_dir / SLURM_SCRIPT
+        if slurm_file.exists():
+            with open(slurm_file, 'r') as f:
+                slurm_content = f.read()
+            slurm_content = slurm_content.replace(
+                '#SBATCH -J visco',
+                f'#SBATCH -J visco_{event_id}'
+            )
+            with open(slurm_file, 'w') as f:
+                f.write(slurm_content)
 
         # Submit SLURM job
         job_id = submit_slurm_job(event_dir, event_id)

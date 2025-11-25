@@ -1,0 +1,32 @@
+# Parameter file for seismic simulation
+# This is a TEMPLATE - modify according to your actual parameter format
+
+# Simulation parameters
+timestep = 0.001
+duration = 100.0
+output_interval = 1.0
+
+# Domain settings
+nx = 100
+ny = 100
+nz = 50
+
+# Source parameters
+!Source
+event_date = 20240805
+source_type = point
+latitude = -41.3
+longitude = 174.75
+depth = 10000.0
+magnitude = 6.5
+strike = 45.0
+dip = 60.0
+rake = 90.0
+
+# Output settings
+output_format = binary
+output_dir = ./output
+
+# Boundary conditions
+free_surface = true
+absorbing_boundaries = true
